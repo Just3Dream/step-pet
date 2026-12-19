@@ -24,9 +24,9 @@ class StepPetApp extends StatelessWidget {
       );
 }
 
-// ================= ข้อมูลธาตุและสายวิวัฒนาการ =================
+// ================= ข้อมูลตัวละคร Hatchmile =================
 
-enum ElementType { ember, tide, grove, terra }
+enum ElementType { ember, tide, grove, terra, steam }
 enum EvoPath { care, run, train }
 
 const elementName = {
@@ -34,6 +34,7 @@ const elementName = {
   ElementType.tide: 'Tide (น้ำ)',
   ElementType.grove: 'Grove (พืช)',
   ElementType.terra: 'Terra (ดิน)',
+  ElementType.steam: 'Steam (ไฟ+น้ำ)',
 };
 
 const elementColor = {
@@ -41,27 +42,29 @@ const elementColor = {
   ElementType.tide: Color(0xFF03A9F4),
   ElementType.grove: Color(0xFF4CAF50),
   ElementType.terra: Color(0xFF795548),
+  ElementType.steam: Color(0xFFE91E63),
 };
 
-class PetData {
+class PetSpecies {
   final String id;
   final String name;
   final ElementType element;
   final String eggEmoji;
-  // [Evo 1, Evo 2, Evo 3 (Care), Evo 3 (Run), Evo 3 (Train)]
+  // [Evo1, Evo2(Lv.7), Evo3-Care(Lv.16), Evo3-Run(Lv.16), Evo3-Train(Lv.16), Evo4-Max(Lv.36+)]
   final List<String> sprites;
-  const PetData(this.id, this.name, this.element, this.eggEmoji, this.sprites);
+  const PetSpecies(this.id, this.name, this.element, this.eggEmoji, this.sprites);
 }
 
-const allPets = [
-  PetData('flicker', 'Flicker', ElementType.ember, '🔥', ['🔥', '🦊', '💖', '⚡', '🏋️']),
-  PetData('drizzen', 'Drizzen', ElementType.tide, '💧', ['💧', '🐳', '💖', '⚡', '🏋️']),
-  PetData('mosskin', 'Mosskin', ElementType.grove, '🌱', ['🌱', '🐰', '💖', '⚡', '🏋️']),
-  PetData('cobblet', 'Cobblet', ElementType.terra, '🪨', ['🪨', '🐹', '💖', '⚡', '🏋️']),
+const allSpecies = [
+  PetSpecies('flicker', 'Flicker', ElementType.ember, '🔥', ['🔥', '🦊', '💖', '⚡', '🏋️', '🦊👑']),
+  PetSpecies('drizzen', 'Drizzen', ElementType.tide, '💧', ['💧', '🐳', '💖', '⚡', '🏋️', '🐳👑']),
+  PetSpecies('mosskin', 'Mosskin', ElementType.grove, '🌱', ['🌱', '🐰', '💖', '⚡', '🏋️', '🐰👑']),
+  PetSpecies('cobblet', 'Cobblet', ElementType.terra, '🪨', ['🪨', '🐹', '💖', '⚡', '🏋️', '🐹👑']),
+  PetSpecies('fumelet', 'Fumelet', ElementType.steam, '✨', ['✨', '🦄', '💖', '⚡', '🏋️', '🦄👑']),
 ];
 
 class PetInstance {
-  String petId;
+  String speciesId;
   String name;
   int level;
   int xp;
@@ -71,7 +74,7 @@ class PetInstance {
   String hat;
 
   PetInstance({
-    required this.petId,
+    required this.speciesId,
     required this.name,
     this.level = 1,
     this.xp = 0,
@@ -81,27 +84,27 @@ class PetInstance {
     this.hat = '',
   });
 
-  PetData get data => allPets.firstWhere((p) => p.id == petId, orElse: () => allPets.first);
+  PetSpecies get species => allSpecies.firstWhere((p) => p.id == speciesId, orElse: () => allSpecies.first);
 
   int get evoStage {
-    if (level >= 36) return 4;
-    if (level >= 16) return 3;
-    if (level >= 7) return 2;
-    if (level >= 2) return 1;
-    return 0;
+    if (level >= 36) return 5; // ร่างสูง / เมก้า
+    if (level >= 16) return 3; // แยกตามสาย (Care=2, Run=3, Train=4)
+    if (level >= 7) return 1;  // Evo 2
+    return 0;                    // ไข่ / เริ่มต้น
   }
 
   String get emoji {
-    if (evoStage < 2) return data.sprites[evoStage];
-    // เลือกร่างตามสายที่ผู้เล่นเลือก (Care=2, Run=3, Train=4)
-    int idx = 2;
-    if (path == EvoPath.run) idx = 3;
-    if (path == EvoPath.train) idx = 4;
-    return data.sprites[idx];
+    int idx = evoStage;
+    if (idx == 3) {
+      if (path == EvoPath.run) idx = 3;
+      else if (path == EvoPath.train) idx = 4;
+      else idx = 2; // care
+    }
+    return species.sprites[min(idx, species.sprites.length - 1)];
   }
 
   Map<String, dynamic> toJson() => {
-        'id': petId,
+        'id': speciesId,
         'n': name,
         'lv': level,
         'xp': xp,
@@ -112,7 +115,7 @@ class PetInstance {
       };
 
   factory PetInstance.fromJson(Map<String, dynamic> j) => PetInstance(
-        petId: j['id']?.toString() ?? 'flicker',
+        speciesId: j['id']?.toString() ?? 'flicker',
         name: j['n']?.toString() ?? 'Flicker',
         level: (j['lv'] as num?)?.toInt() ?? 1,
         xp: (j['xp'] as num?)?.toInt() ?? 0,
@@ -142,15 +145,15 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
   DateTime _startDate = DateTime.now();
   int _totalSteps = 0;
   int _testSteps = 0;
+  int _lastProcessedSteps = 0;
 
   List<PetInstance> _pets = [];
   int _activePet = 0;
-  int _coins = 200;
-  int _lastProcessedSteps = 0;
+  int _coins = 300;
 
   late final AnimationController _idle;
 
-  PetInstance get _pet => _pets.isNotEmpty ? _pets[_activePet] : PetInstance(petId: 'flicker', name: 'Flicker');
+  PetInstance get _pet => _pets.isNotEmpty ? _pets[_activePet] : PetInstance(speciesId: 'flicker', name: 'Flicker');
   int get _steps => _totalSteps + _testSteps;
 
   @override
@@ -191,11 +194,11 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     final now = DateTime.now();
     _startDate = DateTime(now.year, now.month, now.day);
     
-    _coins = p.getInt('coins') ?? 200;
+    _coins = p.getInt('coins') ?? 300;
     _testSteps = p.getInt('test_steps') ?? 0;
     _lastProcessedSteps = p.getInt('last_processed') ?? 0;
 
-    final rawPets = p.getString('pets_v2');
+    final rawPets = p.getString('pets_v3');
     if (rawPets != null) {
       try {
         final list = jsonDecode(rawPets) as List;
@@ -204,7 +207,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     }
 
     if (_pets.isEmpty) {
-      _pets = [PetInstance(petId: 'flicker', name: 'Flicker')];
+      _pets = [PetInstance(speciesId: 'flicker', name: 'Flicker')];
     }
   }
 
@@ -214,7 +217,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     await p.setInt('coins', _coins);
     await p.setInt('test_steps', _testSteps);
     await p.setInt('last_processed', _lastProcessedSteps);
-    await p.setString('pets_v2', jsonEncode(_pets.map((e) => e.toJson()).toList()));
+    await p.setString('pets_v3', jsonEncode(_pets.map((e) => e.toJson()).toList()));
   }
 
   Future<void> _syncSteps() async {
@@ -227,11 +230,10 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
         _status = 'ซิงก์ก้าวสำเร็จ (${now.hour}:${now.minute.toString().padLeft(2, '0')})';
       });
     } catch (e) {
-      setState(() => _status = 'ดึงก้าวไม่สำเร็จ (ใช้ปุ่มทดสอบได้)');
+      setState(() => _status = 'ดึงก้าวไม่สำเร็จ (ใช้ปุ่มจำลองก้าวได้)');
     }
   }
 
-  // คำนวณเลเวลจากก้าวเดิน (ทุก 100 ก้าว = 1 เลเวล)
   void _checkStepProgress() {
     final currentSteps = _steps;
     final diff = currentSteps - _lastProcessedSteps;
@@ -240,7 +242,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
       _lastProcessedSteps += gainedLv * 100;
       setState(() {
         _pet.level += gainedLv;
-        _coins += gainedLv * 5;
+        _coins += gainedLv * 10;
       });
       _saveData();
     }
@@ -256,7 +258,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('เลือกไข่ธาตุใหม่', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+            const Text('เลือกไข่ธาตุ Hatchmile', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
             const SizedBox(height: 16),
             GridView.count(
               crossAxisCount: 2,
@@ -264,12 +266,12 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
               childAspectRatio: 1.3,
-              children: allPets.map((pet) {
+              children: allSpecies.map((pet) {
                 return InkWell(
                   onTap: () {
                     Navigator.pop(ctx);
                     setState(() {
-                      _pets.add(PetInstance(petId: pet.id, name: pet.name));
+                      _pets.add(PetInstance(speciesId: pet.id, name: pet.name));
                       _activePet = _pets.length - 1;
                     });
                     _saveData();
@@ -286,6 +288,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                         Text(pet.eggEmoji, style: const TextStyle(fontSize: 36)),
                         const SizedBox(height: 6),
                         Text(pet.name, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                        Text(elementName[pet.element]!.split(' ')[0], style: const TextStyle(fontSize: 11, color: Colors.white60)),
                       ],
                     ),
                   ),
@@ -321,7 +324,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home, color: Colors.white70), selectedIcon: Icon(Icons.home), label: 'หน้าแรก'),
-          NavigationDestination(icon: Icon(Icons.trending_up, color: Colors.white70), selectedIcon: Icon(Icons.trending_up), label: 'สายวิวัฒนาการ'),
+          NavigationDestination(icon: Icon(Icons.account_tree, color: Colors.white70), selectedIcon: Icon(Icons.account_tree), label: 'สายวิวัฒนาการ'),
           NavigationDestination(icon: Icon(Icons.store, color: Colors.white70), selectedIcon: Icon(Icons.store), label: 'ร้านค้า'),
         ],
       ),
@@ -342,7 +345,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(_pet.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-                  Text('Lv.${_pet.level} • สาย: ${_pathName(_pet.path)}', style: const TextStyle(fontSize: 12, color: Colors.white60)),
+                  Text('Lv.${_pet.level} • ${_pet.species.name}', style: const TextStyle(fontSize: 12, color: Colors.white60)),
                 ],
               ),
             ],
@@ -360,7 +363,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                   setState(() => _testSteps += 100);
                   _checkStepProgress();
                   _saveData();
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('จำลองเดิน +100 ก้าว (เลเวลเพิ่ม!)')));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('จำลองเดิน +100 ก้าว (+Lv & Coins!)')));
                 },
               ),
             ],
@@ -370,13 +373,6 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     );
   }
 
-  String _pathName(EvoPath p) {
-    if (p == EvoPath.care) return 'เลี้ยงดู (Care)';
-    if (p == EvoPath.run) return 'วิ่ง (Run)';
-    return 'ฝึก (Train)';
-  }
-
-  // แท็บหน้าแรก
   Widget _homeTab() {
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -384,9 +380,9 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
         Container(
           height: 280,
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [elementColor[_pet.data.element]!.withAlpha(40), const Color(0xFF1E1E2C)]),
+            gradient: LinearGradient(colors: [elementColor[_pet.species.element]!.withAlpha(40), const Color(0xFF1E1E2C)]),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: elementColor[_pet.data.element]!, width: 2),
+            border: Border.all(color: elementColor[_pet.species.element]!, width: 2),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -400,13 +396,13 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
                 child: Text(_pet.emoji, style: const TextStyle(fontSize: 100)),
               ),
               const SizedBox(height: 16),
-              Text('ร่าง Evo ${_pet.evoStage + 1} • ${_pet.data.name}', style: const TextStyle(color: Colors.white70, fontSize: 14)),
+              Text('${_pet.species.name} (Lv.${_pet.level})', style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 40),
                 child: LinearProgressIndicator(
-                  value: (_pet.level % 5) / 5,
-                  color: elementColor[_pet.data.element],
+                  value: (_pet.level % 10) / 10,
+                  color: elementColor[_pet.species.element],
                   backgroundColor: Colors.white24,
                 ),
               ),
@@ -431,7 +427,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
           style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white30)),
           onPressed: _showEggPicker,
           icon: const Icon(Icons.egg),
-          label: const Text('ฟักไข่ธาตุใหม่'),
+          label: const Text('เลือกไข่ธาตุอื่น (Ember, Tide, Grove, Terra, Steam)'),
         ),
         const SizedBox(height: 10),
         Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 12)),
@@ -439,18 +435,17 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     );
   }
 
-  // แท็บเลือกสายวิวัฒนาการ
   Widget _evoTab() {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('เลือกสายวิวัฒนาการ (Evo Path)', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
+        const Text('เลือกสายวิวัฒนาการ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
         const SizedBox(height: 8),
-        const Text('พฤติกรรมและการเดินของคุณจะกำหนดว่าสัตว์จะเติบโตไปในทิศทางไหนเมื่อถึง Lv.16', style: TextStyle(color: Colors.white70, fontSize: 13)),
+        const Text('กำหนดเส้นทางการเติบโตของสัตว์เลี้ยงเมื่อถึง Lv.16', style: TextStyle(color: Colors.white70, fontSize: 13)),
         const SizedBox(height: 20),
-        _pathCard(EvoPath.care, 'สายเลี้ยงดู (Care)', 'เน้นการดูแลเอาใจใส่ อาหารและความสุข', '💖'),
-        _pathCard(EvoPath.run, 'สายวิ่ง (Run)', 'เน้นการเดินสะสมระยะทางและก้าวเดิน', '⚡'),
-        _pathCard(EvoPath.train, 'สายฝึก (Train)', 'เน้นความแข็งแกร่งและกิจกรรมแอคทีฟ', '🏋️'),
+        _pathCard(EvoPath.care, 'สายเลี้ยงดู (Care)', 'เติบโตจากการป้อนข้าวและดูแลเอาใจใส่', '💖'),
+        _pathCard(EvoPath.run, 'สายวิ่ง (Run)', 'เติบโตจากการเดินเยอะและสะสมก้าว', '⚡'),
+        _pathCard(EvoPath.train, 'สายฝึก (Train)', 'เติบโตจากการออกกำลังกายและกิจกรรม', '🏋️'),
       ],
     );
   }
@@ -491,7 +486,7 @@ class _GameScreenState extends State<GameScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _shopTab() => const Center(child: Text('ร้านค้าอาหารและไอเทม', style: TextStyle(color: Colors.white)));
+  Widget _shopTab() => const Center(child: Text('ร้านค้าและไอเทมแต่งตัว', style: TextStyle(color: Colors.white)));
 
   Widget _statItem(String label, String val) {
     return Column(
