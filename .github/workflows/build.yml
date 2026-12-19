@@ -54,10 +54,15 @@ jobs:
                    '</activity-alias>')
           s = s.replace('</application>', alias + '</application>', 1)
           open(p, 'w', encoding='utf-8').write(s)
-          print(s)
           EOF
 
       - run: flutter pub get
+
+      - name: Fix plugin compileSdk
+        run: |
+          CACHE="${PUB_CACHE:-$HOME/.pub-cache}"
+          find "$CACHE/hosted" -path "*/android/build.gradle*" -exec sed -i -E 's/compileSdk(Version)?( =)? *[0-9]+/compileSdk\1\2 36/' {} +
+          grep -rn "compileSdk" "$CACHE"/hosted/*/health-*/android/build.gradle* || true
 
       - run: flutter build apk --release
 
