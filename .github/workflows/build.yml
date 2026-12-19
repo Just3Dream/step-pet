@@ -33,28 +33,28 @@ jobs:
           python3 - <<'EOF'
           p = 'android/app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
-          s = s.replace('<application', '<uses-permission android:name="android.permission.health.READ_STEPS"/>\n    <application', 1)
+          s = s.replace('<application', '<uses-permission android:name="android.permission.health.READ_STEPS"/><application', 1)
           pkg = '<package android:name="com.google.android.apps.healthdata"/>'
           if '<queries>' in s:
-              s = s.replace('<queries>', '<queries>\n        ' + pkg, 1)
+              s = s.replace('<queries>', '<queries>' + pkg, 1)
           else:
-              s = s.replace('</manifest>', '<queries>' + pkg + '</queries>\n</manifest>', 1)
-          s = s.replace('</activity>', '''<intent-filter>
-                  <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
-              </intent-filter>
-          </activity>''', 1)
-          s = s.replace('</application>', '''<activity-alias
-              android:name="ViewPermissionUsageActivity"
-              android:exported="true"
-              android:targetActivity=".MainActivity"
-              android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
-              <intent-filter>
-                  <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
-                  <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
-              </intent-filter>
-          </activity-alias>
-      </application>''', 1)
+              s = s.replace('</manifest>', '<queries>' + pkg + '</queries></manifest>', 1)
+          rationale = ('<intent-filter>'
+                       '<action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>'
+                       '</intent-filter>')
+          s = s.replace('</activity>', rationale + '</activity>', 1)
+          alias = ('<activity-alias android:name="ViewPermissionUsageActivity" '
+                   'android:exported="true" '
+                   'android:targetActivity=".MainActivity" '
+                   'android:permission="android.permission.START_VIEW_PERMISSION_USAGE">'
+                   '<intent-filter>'
+                   '<action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>'
+                   '<category android:name="android.intent.category.HEALTH_PERMISSIONS"/>'
+                   '</intent-filter>'
+                   '</activity-alias>')
+          s = s.replace('</application>', alias + '</application>', 1)
           open(p, 'w', encoding='utf-8').write(s)
+          print(s)
           EOF
 
       - run: flutter pub get
