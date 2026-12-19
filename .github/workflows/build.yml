@@ -1,4 +1,4 @@
-name: Build APK with Signing
+name: Build APK
 
 on:
   push:
@@ -26,42 +26,6 @@ jobs:
       - name: Create Android project
         run: flutter create --platforms=android --org com.steppet --project-name step_pet .
 
-      - name: Generate Stable Keystore
-        run: |
-          KEY_PATH="android/app/upload-keystore.jks"
-          keytool -genkey -v -keystore "$KEY_PATH" -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass android -keypass android -dname "CN=StepPet, OU=Dev, O=Home, L=BKK, C=TH"
-          
-          cat << 'EOF' > android/key.properties
-          storePassword=android
-          keyPassword=android
-          keyAlias=upload
-          storeFile=upload-keystore.jks
-          EOF
-
-          SIGNING_CONFIG="
-              signingConfigs {
-                  release {
-                      storeFile file('upload-keystore.jks')
-                      storePassword 'android'
-                      keyAlias 'upload'
-                      keyPassword 'android'
-                  }
-              }
-          "
-          BUILD_TYPES="
-               buildTypes {
-                  release {
-                      signingConfig signingConfigs.release
-                      minifyEnabled false
-                      shrinkResources false
-                  }
-              }
-          "
-          
-          BUILD_GRADLE="android/app/build.gradle"
-          sed -i "/android {/a $SIGNING_CONFIG" "$BUILD_GRADLE"
-          sed -i "/buildTypes {/,/}/c\\$BUILD_TYPES" "$BUILD_GRADLE"
-
       - name: Configure for Health Connect
         run: |
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/' android/app/build.gradle* || true
@@ -79,6 +43,11 @@ jobs:
           EOF
 
       - run: flutter pub get
+
+      - name: Fix plugin compileSdk
+        run: |
+          CACHE="${PUB_CACHE:-$HOME/.pub-cache}"
+          find "$CACHE/hosted" -path "*/android/build.gradle*" -exec sed -i -E 's/compileSdk(Version)?( =)? *[0-9]+/compileSdk\1\2 36/' {} + || true
 
       - run: flutter build apk --release
 
