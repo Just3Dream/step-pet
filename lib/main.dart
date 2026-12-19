@@ -24,8 +24,6 @@ class StepPetApp extends StatelessWidget {
       );
 }
 
-// ================= ข้อมูลเกม =================
-
 enum Rarity { common, rare, legend }
 
 const rarityName = {
@@ -81,12 +79,12 @@ const shopItems = [
 ];
 
 class Pet {
-  String? speciesId; // null = ยังเป็นไข่
+  String? speciesId;
   String name;
-  int eggStart; // ก้าวรวม ณ ตอนได้ไข่
+  int eggStart;
   int xp;
-  double hunger; // 0-100 (100 = อิ่มมาก)
-  double happy; // 0-100
+  double hunger;
+  double happy;
   String hat;
 
   Pet({
@@ -140,8 +138,6 @@ class _Fx {
   _Fx(this.id, this.emoji, this.dx);
 }
 
-// ================= หน้าจอหลัก =================
-
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
   @override
@@ -160,7 +156,6 @@ class _GameScreenState extends State<GameScreen>
   int _tab = 0;
   String _status = 'กำลังเชื่อมต่อ...';
 
-  // ก้าวเดิน
   DateTime _startDate = DateTime.now();
   int _totalSteps = 0;
   List<int> _week = List.filled(7, 0);
@@ -168,7 +163,6 @@ class _GameScreenState extends State<GameScreen>
   int _testToday = 0;
   int _goal = 6000;
 
-  // เศรษฐกิจและสัตว์เลี้ยง
   int _bonusCoins = 0;
   int _spentCoins = 0;
   Map<String, int> _inv = {'apple': 3, 'cake': 0, 'ball': 1};
@@ -177,13 +171,11 @@ class _GameScreenState extends State<GameScreen>
   int _active = 0;
   Set<String> _discovered = {};
 
-  // รายวัน
   String _day = '';
   int _feedToday = 0, _playToday = 0, _petToday = 0;
   Set<String> _claimed = {};
   int _lastUpdate = 0;
 
-  // แอนิเมชัน
   late final AnimationController _idle;
   late final AnimationController _jump;
   final List<_Fx> _fx = [];
@@ -192,7 +184,6 @@ class _GameScreenState extends State<GameScreen>
   Timer? _bubbleTimer;
   Timer? _ticker;
 
-  // ---------- getters ----------
   Pet get _pet => _pets[min(_active, _pets.length - 1)];
   int get _steps => _totalSteps + _testSteps;
   int get _today => _week.last + _testToday;
@@ -254,7 +245,6 @@ class _GameScreenState extends State<GameScreen>
     return 'ออกไปเดินเล่นด้วยกันไหม? 👟';
   }
 
-  // ---------- lifecycle ----------
   @override
   void initState() {
     super.initState();
@@ -345,7 +335,6 @@ class _GameScreenState extends State<GameScreen>
     }
   }
 
-  // ---------- บันทึก / โหลด ----------
   void _load() {
     final p = _prefs!;
     final now = DateTime.now();
@@ -439,7 +428,6 @@ class _GameScreenState extends State<GameScreen>
     p.happy = _c(p.happy - hours * 3);
   }
 
-  // ---------- การกระทำ ----------
   void _say(String s) {
     _bubbleTimer?.cancel();
     setState(() => _bubble = s);
@@ -769,8 +757,6 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
-  // ================= UI =================
-
   String _fmt(int n) => n
       .toString()
       .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
@@ -923,7 +909,6 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
-  // ---------- แท็บบ้าน ----------
   Widget _homeTab() {
     final p = _pet;
     final prog = _eggProgress(p);
@@ -1183,7 +1168,6 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
-  // ---------- แท็บภารกิจ ----------
   Widget _questTab() => ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
@@ -1295,7 +1279,6 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
-  // ---------- แท็บร้านค้า ----------
   Widget _shopTab() => ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
@@ -1374,7 +1357,6 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
-  // ---------- แท็บสะสม ----------
   Widget _collectionTab() => ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
@@ -1440,5 +1422,4 @@ class _GameScreenState extends State<GameScreen>
           ),
         ],
       ),
-    );
 }
